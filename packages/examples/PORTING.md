@@ -46,6 +46,7 @@ finished ports to copy the shape of.
 | The port                                                                        | `src/examples/<slug>.tsx`. The file name is the slug; the browser finds it by itself, and takes its name and category from the catalog in `src/examples.ts` |
 | The page's own CSS, if the original has a `<style>` block or its own stylesheet | `src/examples/<slug>.css`, copied verbatim and imported by the port                                                                                         |
 | Scripts the original loads from `assets/scripts/`                               | `src/scripts/<name>.mjs`, copied **unchanged**                                                                                                              |
+| Files the original loads from `assets/`                                         | `public/example-assets/<same path>`, copied **unchanged**, with the credit text beside it if upstream has one, and a row in `CREDITS.md`                    |
 
 `src/lib/`, `src/browser/`, `src/page/` and `scripts/` are shared by every
 example. If a port needs something new there, or a change in `packages/lib`,
