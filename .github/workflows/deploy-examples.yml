@@ -6,7 +6,7 @@ name: Deploy examples
 on:
   workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "preview/examples-assets" ]
 
 permissions:
   contents: read
