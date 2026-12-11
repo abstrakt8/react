@@ -12,6 +12,8 @@ export interface PropDescriptor {
     priority?: number;
     coercion?: PropCoercion;
     strategy?: MathWriteStrategy;
+    /** Custom equality comparator (e.g. shallow plain-object equality for `ShaderMaterial.shaderDesc`) */
+    equals?: (a: unknown, b: unknown) => boolean;
     /** Custom setter (for direct methods, tags diff, special ordering, etc.) */
     set?: (target: Record<string, unknown>, value: unknown, node: HostNode) => void;
     /** Custom resetter when prop transitions to undefined */

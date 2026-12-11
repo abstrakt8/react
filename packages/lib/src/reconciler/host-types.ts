@@ -126,7 +126,8 @@ export interface ComponentNode extends HostNodeBase {
     removedAdopted: boolean;
 }
 
-export type ScriptClassConstructor = new (args: { app: AppBase; entity: Entity; [key: string]: unknown }) => Script;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- PlayCanvas ScriptInitializationArgs allows typed optional args
+export type ScriptClassConstructor = new (args: { app: AppBase; entity: Entity; [key: string]: any }) => Script;
 
 export interface ScriptNode extends HostNodeBase {
     readonly kind: typeof HOST_SCRIPT;

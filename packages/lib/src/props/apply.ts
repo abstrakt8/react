@@ -384,10 +384,9 @@ export function applyPropUpdate(
                 continue;
             }
             const prevVal = prevProps[key];
-            if (
-                !propValuesEqual(prevVal, nextVal) ||
-                (subtypeChanged && baseKeys !== undefined && !baseKeys.has(key))
-            ) {
+            const propDesc = desc?.props?.[key];
+            const isEqual = propDesc?.equals ? propDesc.equals(prevVal, nextVal) : propValuesEqual(prevVal, nextVal);
+            if (!isEqual || (subtypeChanged && baseKeys !== undefined && !baseKeys.has(key))) {
                 changedKeys.push(key);
             }
         }

@@ -281,6 +281,10 @@ export function safeRemoveSpriteClip(component: SpriteComponent, name: string): 
     if (clip) {
         clip.stop?.();
         clip._destroy?.();
+        const internal = component as unknown as { _currentClip?: unknown };
+        if (internal._currentClip === clip) {
+            internal._currentClip = null;
+        }
     }
     component.removeClip(name);
 }
@@ -690,6 +694,57 @@ export const DESCRIPTORS: Record<string, TargetDescriptor> = {
         }
     },
 
+    anim: {
+        mode: 'staged',
+        props: {
+            rootBone: { priority: 0 },
+            // Pass Asset | number | null directly so PlayCanvas auto-adds unregistered Asset instances
+            stateGraphAsset: { priority: 5 },
+            stateGraph: {
+                priority: 5,
+                set(target, value) {
+                    const comp = target as {
+                        loadStateGraph?: (graph: unknown) => void;
+                        removeStateGraph?: () => void;
+                    };
+                    if (value != null && typeof comp.loadStateGraph === 'function') {
+                        comp.loadStateGraph(value);
+                    } else if (value == null && typeof comp.removeStateGraph === 'function') {
+                        comp.removeStateGraph();
+                    } else {
+                        target.stateGraph = value;
+                    }
+                }
+            },
+            enabled: ENABLED_PROP
+        }
+    },
+
+    scene: {
+        mode: 'direct',
+        props: {
+            ambientLight: { priority: 5, coercion: 'color', strategy: 'copyOnSet' },
+            skyboxRotation: { priority: 5, coercion: 'quat', strategy: 'copyOnSet' }
+        }
+    },
+
+    sky: {
+        mode: 'direct',
+        props: {
+            type: { priority: 0 },
+            center: { priority: 5, coercion: 'vec3', strategy: 'copyOnSet' },
+            enabled: ENABLED_PROP
+        }
+    },
+
+    fog: {
+        mode: 'direct',
+        props: {
+            type: { priority: 0 },
+            color: { priority: 5, coercion: 'color', strategy: 'copyOnSet' }
+        }
+    },
+
     particlesystem: {
         mode: 'atomic',
         props: {
@@ -750,6 +805,32 @@ export const DESCRIPTORS: Record<string, TargetDescriptor> = {
     shadermaterial: {
         mode: 'direct',
         props: {
+            shaderDesc: {
+                priority: 5,
+                equals: function shallowShaderDescEqual(a: unknown, b: unknown): boolean {
+                    if (a === b) return true;
+                    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+                    const recA = a as Record<string, unknown>;
+                    const recB = b as Record<string, unknown>;
+                    const keysA = Object.keys(recA);
+                    const keysB = Object.keys(recB);
+                    if (keysA.length !== keysB.length) return false;
+                    for (let i = 0; i < keysA.length; i++) {
+                        const k = keysA[i];
+                        if (!Object.prototype.hasOwnProperty.call(recB, k)) return false;
+                        const va = recA[k];
+                        const vb = recB[k];
+                        if (va !== vb) {
+                            if (va && vb && typeof va === 'object' && typeof vb === 'object' && !Array.isArray(va)) {
+                                if (!shallowShaderDescEqual(va, vb)) return false;
+                            } else {
+                                return false;
+                            }
+                        }
+                    }
+                    return true;
+                }
+            },
             blendType: { priority: 10 },
             cull: { priority: 10 },
             depthWrite: { priority: 10 },

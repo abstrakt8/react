@@ -1312,10 +1312,39 @@ export function updateNode(
             if (!node.target) {
                 return;
             }
+            const nextAttach =
+                typeof nextProps.__attach === 'string' || typeof nextProps.__attach === 'function'
+                    ? (nextProps.__attach as ResourceNode['attach'])
+                    : null;
+            let attachChanged = false;
+            if (nextAttach !== node.attach) {
+                node.detachCleanup?.();
+                node.detachCleanup = null;
+                node.attach = nextAttach;
+                const parentTarget = node.parent?.target;
+                if (parentTarget !== null && parentTarget !== undefined) {
+                    if (typeof nextAttach === 'function') {
+                        const cleanup = nextAttach(parentTarget, node.target, node);
+                        node.detachCleanup = typeof cleanup === 'function' ? cleanup : null;
+                    } else if (typeof nextAttach === 'string' && typeof parentTarget === 'object') {
+                        const parentObj = parentTarget as Record<string, unknown>;
+                        const propKey = nextAttach;
+                        const prevValue = parentObj[propKey];
+                        const resource = node.target;
+                        parentObj[propKey] = resource;
+                        node.detachCleanup = () => {
+                            if (parentObj[propKey] === resource) {
+                                parentObj[propKey] = prevValue;
+                            }
+                        };
+                    }
+                }
+                attachChanged = true;
+            }
             const mutated = applyPropUpdate(node, prevProps, nextProps);
-            if (mutated) {
+            if (mutated || attachChanged) {
                 container.mutatedInCommit = true;
-                if (node.afterUpdate) {
+                if (mutated && node.afterUpdate) {
                     node.dirty = true;
                     container.dirtyResources.add(node);
                 }
@@ -1347,6 +1376,11 @@ export function hideNode(node: HostNode): void {
         case HOST_SCRIPT:
             if (!node.orphaned) {
                 node.target.enabled = false;
+            }
+            break;
+        case HOST_SINGLETON:
+            if (!node.orphaned && node.slot === 'sky') {
+                (node.target as { enabled?: boolean }).enabled = false;
             }
             break;
         default:
@@ -1382,6 +1416,11 @@ export function unhideNode(node: HostNode, props: Record<string, unknown>): void
         case HOST_SCRIPT:
             if (!node.orphaned) {
                 node.target.enabled = node.userEnabled;
+            }
+            break;
+        case HOST_SINGLETON:
+            if (!node.orphaned && node.slot === 'sky') {
+                (node.target as { enabled?: boolean }).enabled = node.userEnabled;
             }
             break;
         default:
