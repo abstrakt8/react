@@ -7,6 +7,7 @@ import {
     AppOptions,
     AudioHandler,
     AudioListenerComponentSystem,
+    BatchManager,
     BinaryHandler,
     ButtonComponentSystem,
     CameraComponentSystem,
@@ -27,6 +28,7 @@ import {
     LayoutChildComponentSystem,
     LayoutGroupComponentSystem,
     LightComponentSystem,
+    Lightmapper,
     MaterialHandler,
     ModelComponentSystem,
     ModelHandler,
@@ -49,6 +51,7 @@ import {
     TextHandler,
     TextureAtlasHandler,
     TextureHandler,
+    XrManager,
     ZoneComponentSystem
 } from 'playcanvas';
 import type { ResourceHandler } from 'playcanvas';
@@ -203,7 +206,10 @@ export const uiPreset: Preset = /* @__PURE__ */ Object.freeze<Preset>({
     ],
     resourceHandlers: [FontHandler, TextureAtlasHandler, SpriteHandler],
     needsElementInput: true,
-    elementInputFactory: (canvas: Element) => new ElementInput(canvas)
+    elementInputFactory: (canvas: Element) => new ElementInput(canvas),
+    xr: XrManager,
+    lightmapper: Lightmapper,
+    batcher: BatchManager
 });
 
 /**
@@ -321,7 +327,10 @@ export const fullPreset: Preset = /* @__PURE__ */ Object.freeze<Preset>({
     needsSoundManager: true,
     soundManagerFactory: () => new SoundManager(),
     needsElementInput: true,
-    elementInputFactory: (canvas: Element) => new ElementInput(canvas)
+    elementInputFactory: (canvas: Element) => new ElementInput(canvas),
+    xr: XrManager,
+    lightmapper: Lightmapper,
+    batcher: BatchManager
 });
 
 /**
@@ -338,6 +347,9 @@ export function composePresets(...presets: Preset[]): ComposedPreset {
     let needsElementInput = false;
     let soundManagerFactory: ComposedPreset['soundManagerFactory'];
     let elementInputFactory: ComposedPreset['elementInputFactory'];
+    let xr: ComposedPreset['xr'];
+    let lightmapper: ComposedPreset['lightmapper'];
+    let batcher: ComposedPreset['batcher'];
     let declarationIndex = 0;
 
     for (let i = 0; i < presets.length; i++) {
@@ -381,6 +393,15 @@ export function composePresets(...presets: Preset[]): ComposedPreset {
         if (preset.elementInputFactory && !elementInputFactory) {
             elementInputFactory = preset.elementInputFactory;
         }
+        if (preset.xr && !xr) {
+            xr = preset.xr;
+        }
+        if (preset.lightmapper && !lightmapper) {
+            lightmapper = preset.lightmapper;
+        }
+        if (preset.batcher && !batcher) {
+            batcher = preset.batcher;
+        }
 
         if (preset.configure) {
             configureCallbacks.push(preset.configure);
@@ -418,6 +439,9 @@ export function composePresets(...presets: Preset[]): ComposedPreset {
         needsElementInput,
         soundManagerFactory,
         elementInputFactory,
+        xr,
+        lightmapper,
+        batcher,
         configureCallbacks
     };
 }
@@ -457,6 +481,16 @@ export function buildAppOptions(
         typeof targetCanvas.addEventListener === 'function'
     ) {
         options.elementInput = composed.elementInputFactory(targetCanvas);
+    }
+
+    if (composed.xr && !options.xr) {
+        options.xr = composed.xr;
+    }
+    if (composed.lightmapper && !options.lightmapper) {
+        options.lightmapper = composed.lightmapper;
+    }
+    if (composed.batcher && !options.batchManager) {
+        options.batchManager = composed.batcher;
     }
 
     return options;

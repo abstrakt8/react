@@ -264,10 +264,18 @@ function getSlotAttach(slot: string): ResourceAttach<unknown, pc.Material> {
         return fn;
     }
     fn = (parent, material) => {
-        const renderComp =
-            parent && typeof parent === 'object' && 'render' in parent
-                ? (parent as { render?: pc.RenderComponent }).render
-                : (parent as pc.RenderComponent | undefined);
+        let renderComp: pc.RenderComponent | undefined;
+        if (parent && typeof parent === 'object' && 'render' in parent) {
+            renderComp = (parent as { render?: pc.RenderComponent }).render;
+            if (!renderComp && parent instanceof Entity && parent.children.length > 0) {
+                const firstChild = parent.children[0];
+                if (firstChild instanceof Entity) {
+                    renderComp = firstChild.render;
+                }
+            }
+        } else {
+            renderComp = parent as pc.RenderComponent | undefined;
+        }
         const meshInstances = renderComp?.meshInstances;
         if (!Array.isArray(meshInstances) || meshInstances.length === 0) {
             return undefined;

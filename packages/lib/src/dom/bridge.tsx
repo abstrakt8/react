@@ -1,5 +1,6 @@
 import { FiberProvider, useActivityBridge, useContextBridge, useFiber } from 'its-fine';
 import type { Fiber } from 'its-fine';
+import * as React from 'react';
 import {
     StrictMode,
     createContext,
@@ -174,10 +175,17 @@ function createAutoBridgeComponent(
     return AutoBridge;
 }
 
-function AutoBridgeProvider({ children }: { children?: ReactNode }): ReactNode {
+const HAS_REACT_ACTIVITY = typeof (React as { Activity?: unknown }).Activity !== 'undefined';
+
+function AutoBridgeInner({
+    ActivityBridge,
+    children
+}: {
+    ActivityBridge: BridgeComponent;
+    children?: ReactNode;
+}): ReactNode {
     const fiber = useFiber();
     const ContextBridge = useContextBridge();
-    const ActivityBridge = useActivityBridge();
     const isStrict = useMemo(() => detectStrictMode(fiber), [fiber]);
     const [notifier] = useState(createVersionNotifier);
 
@@ -193,6 +201,18 @@ function AutoBridgeProvider({ children }: { children?: ReactNode }): ReactNode {
     );
 
     return <AutoBridgeContext.Provider value={Bridge}>{children}</AutoBridgeContext.Provider>;
+}
+
+function AutoBridgeWithActivity({ children }: { children?: ReactNode }): ReactNode {
+    const ActivityBridge = useActivityBridge();
+    return <AutoBridgeInner ActivityBridge={ActivityBridge}>{children}</AutoBridgeInner>;
+}
+
+function AutoBridgeProvider({ children }: { children?: ReactNode }): ReactNode {
+    if (HAS_REACT_ACTIVITY) {
+        return <AutoBridgeWithActivity>{children}</AutoBridgeWithActivity>;
+    }
+    return <AutoBridgeInner ActivityBridge={IdentityBridge}>{children}</AutoBridgeInner>;
 }
 
 /**

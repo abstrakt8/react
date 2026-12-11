@@ -382,7 +382,11 @@ export function CanvasRuntime({
                 if (cancelled) {
                     return;
                 }
-                latestRef.current.onError?.(err);
+                if (latestRef.current.onError) {
+                    latestRef.current.onError(err);
+                } else {
+                    console.error(err);
+                }
             }
         );
 

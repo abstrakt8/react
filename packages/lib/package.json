@@ -49,11 +49,11 @@
     ],
     "scripts": {
         "build": "tsc",
-        "typecheck": "tsc --noEmit",
         "test": "vitest run",
-        "test:node": "vitest run --project node",
         "test:coverage": "vitest run --coverage",
-        "test:watch": "vitest"
+        "test:node": "vitest run --project node",
+        "test:watch": "vitest",
+        "typecheck": "tsc --noEmit"
     },
     "dependencies": {
         "its-fine": "^2.1.1",

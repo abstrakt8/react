@@ -183,9 +183,9 @@ async function loadAmmoFromUrls(options: PhysicsOptions): Promise<unknown> {
 async function loadSyncAmmo(): Promise<unknown> {
     let mod: unknown;
     try {
-        // Dynamic string variable avoids static bundler resolution errors when optional peer `sync-ammo` is omitted.
-        const pkg = 'sync-ammo';
-        mod = await import(/* @vite-ignore */ pkg);
+        // Static dynamic-import specifier so Vite/Rollup resolve optional peer `sync-ammo`
+        // into a lazy chunk in browsers while still loading cleanly in Node ESM.
+        mod = await import('sync-ammo');
     } catch (err) {
         throw new Error(
             '@playcanvas/react: Failed to load physics engine ("sync-ammo"). ' +

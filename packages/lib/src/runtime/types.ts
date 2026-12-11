@@ -1,4 +1,14 @@
-import type { AppBase, AppOptions, ComponentSystem, ElementInput, ResourceHandler, SoundManager } from 'playcanvas';
+import type {
+    AppBase,
+    AppOptions,
+    BatchManager,
+    ComponentSystem,
+    ElementInput,
+    Lightmapper,
+    ResourceHandler,
+    SoundManager,
+    XrManager
+} from 'playcanvas';
 
 export type FrameloopMode = 'always' | 'demand' | 'manual';
 
@@ -47,6 +57,9 @@ export interface Preset {
     readonly soundManagerFactory?: () => SoundManager;
     readonly needsElementInput?: boolean;
     readonly elementInputFactory?: (canvas: Element) => ElementInput;
+    readonly xr?: typeof XrManager;
+    readonly lightmapper?: typeof Lightmapper;
+    readonly batcher?: typeof BatchManager;
     readonly configure?: (options: AppOptions, app: AppBase) => void;
 }
 
@@ -57,5 +70,8 @@ export interface ComposedPreset {
     readonly needsElementInput: boolean;
     readonly soundManagerFactory?: () => SoundManager;
     readonly elementInputFactory?: (canvas: Element) => ElementInput;
+    readonly xr?: typeof XrManager;
+    readonly lightmapper?: typeof Lightmapper;
+    readonly batcher?: typeof BatchManager;
     readonly configureCallbacks: ((options: AppOptions, app: AppBase) => void)[];
 }

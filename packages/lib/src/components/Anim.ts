@@ -73,6 +73,13 @@ function getAnimComponentFromLayer(layer: pc.AnimComponentLayer): pc.AnimCompone
     return comp instanceof AnimComponent ? comp : null;
 }
 
+function sanitizeAnimStateName(rawName: string): string {
+    // WORKAROUND(playcanvas): PlayCanvas 2.24's AnimState._getNodeFromPath splits state names
+    // on `.` to traverse blend-tree children and throws `currNode.getChild is not a function`
+    // when a flat state name contains a dot (e.g. GLB asset names like "t-rex.glb-animation-0").
+    return rawName.includes('.') ? rawName.replaceAll('.', '_') : rawName;
+}
+
 function assignTrackToLayer(
     anim: pc.AnimComponent | null,
     explicitLayer: pc.AnimComponentLayer | null,
@@ -151,7 +158,8 @@ function attachAnimClip(
         return null;
     }
 
-    const name = typeof props.name === 'string' && props.name.length > 0 ? props.name : 'Default';
+    const rawName = typeof props.name === 'string' && props.name.length > 0 ? props.name : 'Default';
+    const name = sanitizeAnimStateName(rawName);
     const layerName = typeof props.layer === 'string' && props.layer.length > 0 ? props.layer : undefined;
     const speed = typeof props.speed === 'number' ? props.speed : 1;
     const loop = typeof props.loop === 'boolean' ? props.loop : true;
@@ -239,8 +247,12 @@ function updateAnimClip(
     const prevState = animClipStates.get(node);
     prevState?.cleanupPendingLoad?.();
 
-    const prevName = typeof prevProps.name === 'string' && prevProps.name.length > 0 ? prevProps.name : 'Default';
-    const nextName = typeof nextProps.name === 'string' && nextProps.name.length > 0 ? nextProps.name : 'Default';
+    const prevName = sanitizeAnimStateName(
+        typeof prevProps.name === 'string' && prevProps.name.length > 0 ? prevProps.name : 'Default'
+    );
+    const nextName = sanitizeAnimStateName(
+        typeof nextProps.name === 'string' && nextProps.name.length > 0 ? nextProps.name : 'Default'
+    );
     const prevLayerName =
         typeof prevProps.layer === 'string' && prevProps.layer.length > 0 ? prevProps.layer : undefined;
     const nextLayerName =

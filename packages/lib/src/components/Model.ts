@@ -204,16 +204,33 @@ function findByPath(root: pc.Entity, rawPath: string): pc.Entity | null {
     return null;
 }
 
-function findScopeEntity(parent: HostNode, container: RenderContainer): pc.Entity | null {
+const modelContentRoots = new WeakMap<pc.Entity, pc.Entity>();
+
+function getModelContentRoot(entity: pc.Entity): pc.Entity {
+    return modelContentRoots.get(entity) ?? entity;
+}
+
+function findScopeRoot(parent: HostNode, container: RenderContainer): { root: pc.Entity; isModelRoot: boolean } | null {
     let cur: HostNode | null = parent;
     while (cur !== null) {
         if (cur.kind === HOST_ENTITY && cur.props.__isNodeScope === true) {
-            return cur.target;
+            if (!cur.target) {
+                return null;
+            }
+            const contentRoot = modelContentRoots.get(cur.target);
+            if (contentRoot) {
+                return { root: contentRoot, isModelRoot: true };
+            }
+            return { root: cur.target, isModelRoot: false };
         }
         cur = cur.parent;
     }
     const nearest = findNearestEntityNode(parent);
-    return nearest?.target ?? container.rootEntity;
+    if (nearest?.target) {
+        const contentRoot = modelContentRoots.get(nearest.target);
+        return contentRoot ? { root: contentRoot, isModelRoot: true } : { root: nearest.target, isModelRoot: false };
+    }
+    return { root: container.rootEntity, isModelRoot: false };
 }
 
 function hasComponent(entity: pc.Entity, componentName: string): boolean {
@@ -531,7 +548,7 @@ function restoreMaterialOverrides(entity: pc.Entity, node: EntityNode, container
 
 function resolveModelEntity(
     _parent: HostNode,
-    _container: RenderContainer,
+    container: RenderContainer,
     props: Record<string, unknown>
 ): pc.Entity | null {
     const asset = props.__asset as pc.Asset | null | undefined;
@@ -549,7 +566,14 @@ function resolveModelEntity(
         }
         return null;
     }
-    return resource.instantiateRenderEntity();
+    const glbRoot = resource.instantiateRenderEntity();
+    // Wrap the instantiated GLB root in an owned host Entity so <Model position/rotation/scale>
+    // composes with the GLB root's own authored transform (e.g. Blender Z-up -> Y-up -90deg X)
+    // instead of overwriting it.
+    const wrapper = new Entity(glbRoot.name || 'Untitled', container.app);
+    wrapper.addChild(glbRoot);
+    modelContentRoots.set(wrapper, glbRoot);
+    return wrapper;
 }
 
 function onModelMount(entity: pc.Entity, node: EntityNode, _container: RenderContainer): void {
@@ -557,12 +581,13 @@ function onModelMount(entity: pc.Entity, node: EntityNode, _container: RenderCon
     const variant = node.props.__variant as string | null | undefined;
     const scopeStore = node.props.__scopeStore as EntityScopeStore | undefined;
     const onReady = node.props.__onReady as ((e: pc.Entity, a: pc.Asset) => void) | undefined;
+    const contentRoot = getModelContentRoot(entity);
 
     if (typeof variant === 'string' && variant.length > 0 && asset) {
-        applyModelVariant(entity, node, asset.resource as ContainerResourceLike | null | undefined, variant);
+        applyModelVariant(contentRoot, node, asset.resource as ContainerResourceLike | null | undefined, variant);
     }
 
-    scopeStore?.setEntity(entity);
+    scopeStore?.setEntity(contentRoot);
 
     if (onReady && asset) {
         onReady(entity, asset);
@@ -584,13 +609,20 @@ function onModelUpdate(
     if (!asset) {
         return false;
     }
-    return applyModelVariant(entity, node, asset.resource as ContainerResourceLike | null | undefined, nextVariant);
+    const contentRoot = getModelContentRoot(entity);
+    return applyModelVariant(
+        contentRoot,
+        node,
+        asset.resource as ContainerResourceLike | null | undefined,
+        nextVariant
+    );
 }
 
 function onModelUnmount(entity: pc.Entity, node: EntityNode): void {
     modelAuthoredMaterials.delete(node);
     const scopeStore = node.props.__scopeStore as EntityScopeStore | undefined;
-    if (scopeStore && scopeStore.getEntity() === entity) {
+    const contentRoot = getModelContentRoot(entity);
+    if (scopeStore && scopeStore.getEntity() === contentRoot) {
         scopeStore.setEntity(null, false);
     }
 }
@@ -669,14 +701,21 @@ function resolveNodeEntity(
         return explicit ?? null;
     }
 
-    const scopeRoot = findScopeEntity(parent, container);
-    if (!scopeRoot) {
+    const scope = findScopeRoot(parent, container);
+    if (!scope) {
         return null;
     }
+    const scopeRoot = scope.root;
 
     const targetPath = props.__targetPath as string | undefined;
     if (targetPath !== undefined) {
-        const found = findByPath(scopeRoot, targetPath);
+        let found = findByPath(scopeRoot, targetPath);
+        if (found === null && scope.isModelRoot) {
+            const segments = targetPath.split('/').filter((s) => s.length > 0);
+            if (segments.length > 0 && segments[0] === scopeRoot.name) {
+                found = findByPathSegments(scopeRoot, segments, 1);
+            }
+        }
         if (found === null && IS_DEV) {
             warnOnce(
                 `node-missing-path:${scopeRoot.name}:${targetPath}`,
@@ -691,6 +730,9 @@ function resolveNodeEntity(
         const targetIndex = props.__targetIndex as number | undefined;
         const descendants = collectDescendants(scopeRoot);
         const matches: DescendantEntry[] = [];
+        if (scope.isModelRoot && scopeRoot.name === targetName) {
+            matches.push({ entity: scopeRoot, path: scopeRoot.name });
+        }
         for (let i = 0; i < descendants.length; i++) {
             if (descendants[i].entity.name === targetName) {
                 matches.push(descendants[i]);

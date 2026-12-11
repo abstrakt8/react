@@ -1,4 +1,5 @@
 import {
+    AnimTrack,
     Asset,
     BoxGeometry,
     Entity as PcEntity,
@@ -14,6 +15,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { canonicalCacheKey, getAssetCache } from '../assets/cache.ts';
 import { useAsset } from '../assets/hooks.ts';
+import { Anim } from '../components/Anim.ts';
 import { Collision, Light, RigidBody } from '../components/components.ts';
 import { Entity } from '../components/Entity.ts';
 import { StandardMaterial } from '../components/Material.ts';
@@ -332,5 +334,84 @@ describe('Phase 3 Audit Gate Regressions (Node)', () => {
         expect(first).toBe(fakeAmmo);
         expect(second).toBe(fakeAmmo);
         expect(factory).toHaveBeenCalledTimes(1);
+    });
+
+    it('Phase 4 browser regression: <Model> composes transform with GLB root rotation and <Node name> matches single-root GLB', async () => {
+        const t = createTestRoot();
+        try {
+            let glbRootRef: pc.Entity | null = null;
+            const singleRootAsset = new Asset('terrain.glb', 'container', { url: 'terrain.glb' });
+            singleRootAsset.resource = {
+                instantiateRenderEntity() {
+                    const terrain = new PcEntity('terrain', t.app);
+                    terrain.setLocalEulerAngles(-90, 0, 0);
+                    glbRootRef = terrain;
+                    return terrain;
+                }
+            };
+            singleRootAsset.loaded = true;
+
+            let modelWrapper: pc.Entity | null = null;
+            let matchedTerrain: pc.Entity | null = null;
+
+            await t.render(
+                createElement(
+                    Model,
+                    {
+                        asset: singleRootAsset,
+                        rotation: [0, -90, 0],
+                        ref: (el: pc.Entity | null) => {
+                            modelWrapper = el;
+                        }
+                    },
+                    createElement(Node, {
+                        name: 'terrain',
+                        ref: (el: pc.Entity | null) => {
+                            matchedTerrain = el;
+                        }
+                    })
+                )
+            );
+
+            // Wrapper receives <Model rotation> while GLB root keeps its authored -90deg X rotation
+            expect(modelWrapper).not.toBeNull();
+            expect(modelWrapper).not.toBe(glbRootRef);
+            expect(Math.round(glbRootRef!.getLocalEulerAngles().x)).toBe(-90);
+            expect(Math.round(modelWrapper!.getLocalEulerAngles().y)).toBe(-90);
+            // <Node name="terrain"> matches the GLB's own root node cleanly
+            expect(matchedTerrain).toBe(glbRootRef);
+        } finally {
+            await t.unmount();
+        }
+    });
+
+    it('Phase 4 browser regression: <Anim.Clip> sanitizes dotted clip names (e.g. t-rex.glb-animation-0) without throwing', async () => {
+        const t = createTestRoot();
+        try {
+            const track = new AnimTrack('Walk', 1.0, [], [], []);
+            let animEntity: pc.Entity | null = null;
+
+            await t.render(
+                createElement(
+                    Entity,
+                    {
+                        ref: (el: pc.Entity | null) => {
+                            animEntity = el;
+                        }
+                    },
+                    createElement(
+                        Anim,
+                        { playing: true },
+                        createElement(Anim.Clip, { name: 't-rex.glb-animation-0', track })
+                    )
+                )
+            );
+
+            expect(animEntity!.anim).toBeDefined();
+            expect(animEntity!.anim!.baseLayer).not.toBeNull();
+            expect(animEntity!.anim!.playable).toBe(true);
+        } finally {
+            await t.unmount();
+        }
     });
 });
