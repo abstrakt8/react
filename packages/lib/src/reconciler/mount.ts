@@ -28,6 +28,8 @@ import {
     safeDisposeResource
 } from './node.ts';
 
+const SKIP_REMOVE_KEYS = new Set<string>(['remove']);
+
 function mountEntityNode(
     node: EntityNode,
     parent: HostNode,
@@ -177,10 +179,16 @@ function mountComponentNode(
         node.target = existing;
         const authoredEnabled = readAuthoredEnabled(existing);
         ensureDefaultEnabled(node, authoredEnabled);
-        node.userEnabled = node.props.enabled !== undefined ? Boolean(node.props.enabled) : authoredEnabled;
-        applyInitialProps(node, existing as object, node.props);
-        if (node.hiddenByActivity) {
+        if (node.props.remove === true) {
+            node.removedAdopted = true;
+            node.userEnabled = false;
             (existing as { enabled?: boolean }).enabled = false;
+        } else {
+            node.userEnabled = node.props.enabled !== undefined ? Boolean(node.props.enabled) : authoredEnabled;
+            applyInitialProps(node, existing as object, node.props, SKIP_REMOVE_KEYS);
+            if (node.hiddenByActivity) {
+                (existing as { enabled?: boolean }).enabled = false;
+            }
         }
         node.mounted = true;
         container.mutatedInCommit = true;
@@ -304,7 +312,10 @@ export function mountScriptNode(
     entityNode.scriptOwners.set(node.scriptKey, node);
 
     const ind = countMountedScriptsBefore(entityNode, node);
-    const deferActivation = isEnteringRoot && entity.enabled;
+    // Defer activation whenever the entity is already enabled during a commit so
+    // PhysicsTransaction.flush() (and sibling mounts on adopted <Node> entities)
+    // complete strictly before Script.initialize() runs.
+    const deferActivation = entity.enabled && (isEnteringRoot || container.inCommit);
 
     if (node.props.enabled !== undefined) {
         ensureDefaultEnabled(node);

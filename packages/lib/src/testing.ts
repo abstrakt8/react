@@ -8,6 +8,7 @@ import type { CreateRootOptions } from './reconciler/create-root.ts';
 import { POINTER_EVENT_KEYS } from './reconciler/host-types.ts';
 import type {
     EntityNode,
+    PhysicsQueueLike,
     PlayCanvasRoot,
     PointerEventKey,
     PointerRegistryLike,
@@ -61,6 +62,8 @@ export interface CreateTestRootOptions {
     systems?: readonly ComponentSystemConstructor[];
     handlers?: readonly ResourceHandlerConstructor[];
     picker?: MockPicker;
+    pointer?: PointerRegistryLike | null;
+    physics?: PhysicsQueueLike | null;
     width?: number;
     height?: number;
     onUncaughtError?: CreateRootOptions['onUncaughtError'];
@@ -268,7 +271,9 @@ export function createTestRoot(options: CreateTestRootOptions = {}): TestRoot {
 
     const root = createRoot(app, {
         frameloop,
-        pointer: picker,
+        strictMode: options.strictMode,
+        pointer: options.pointer !== undefined ? options.pointer : picker,
+        physics: options.physics,
         attachInputListeners: false,
         onUncaughtError: options.onUncaughtError,
         onCaughtError: options.onCaughtError,

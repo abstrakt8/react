@@ -5,6 +5,7 @@ import { ConcurrentRoot } from 'react-reconciler/constants.js';
 
 import { IS_DEV, warnOnce } from '../props/env.ts';
 import { getDeviceTracker } from '../runtime/device-tracker.ts';
+import { PhysicsTransaction } from '../runtime/physics.ts';
 import { FrameScheduler } from '../runtime/scheduler.ts';
 import { createAppStore, StoreContext } from '../runtime/store.ts';
 import type { FrameloopMode } from '../runtime/types.ts';
@@ -29,6 +30,7 @@ export interface RootCaughtErrorInfo extends RootErrorInfo {
 
 export interface CreateRootOptions {
     frameloop?: FrameloopMode;
+    strictMode?: boolean;
     physics?: PhysicsQueueLike | null;
     pointer?: PointerRegistryLike | null;
     pauseWhenHidden?: boolean;
@@ -108,7 +110,7 @@ export function createRoot(app: AppBase, options: CreateRootOptions = {}): PlayC
         rootNode,
         isPortal: false,
         scheduler,
-        physics: options.physics ?? null,
+        physics: options.physics !== undefined ? options.physics : new PhysicsTransaction(app),
         pointer: options.pointer ?? null,
         deviceTracker,
         singletons: new Map(),
@@ -132,7 +134,7 @@ export function createRoot(app: AppBase, options: CreateRootOptions = {}): PlayC
         container,
         ConcurrentRoot,
         null,
-        false,
+        Boolean(options.strictMode),
         null,
         '',
         onUncaughtError,

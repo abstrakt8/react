@@ -32,8 +32,23 @@ export type {
     SubItemNode
 } from './reconciler/host-types.ts';
 
+// Lean zero-react-dom canvas root
+export { AppBase } from './dom/AppBase.tsx';
+export type { AppBaseProps } from './dom/AppBase.tsx';
+export { BridgeHost, IdentityBridge, useBridge } from './dom/bridge.tsx';
+export type { BridgeComponent, ContextBridgeOption } from './dom/bridge.tsx';
+
 // Scene Graph & ECS Components
 export { Entity } from './components/Entity.ts';
+export { Model, Node, Nodes } from './components/Model.ts';
+export type {
+    MaterialOverrides,
+    ModelProps,
+    NodeMatch,
+    NodeProps,
+    NodeTargetProps,
+    NodesProps
+} from './components/Model.ts';
 export {
     AudioListener,
     Button,
@@ -92,13 +107,36 @@ export type {
     ResourceComponentProps
 } from './components/factory.ts';
 
+// Assets & Decoders
+export { configureDecoders } from './assets/decoders.ts';
+export type { DecoderConfig } from './assets/decoders.ts';
+export { AssetCache, canonicalCacheKey, expandAssetOptions, getAssetCache, preloadAsset } from './assets/cache.ts';
+export type { AssetEntry, AssetOptions, AssetSource, AssetStatus, SogsDescriptor } from './assets/cache.ts';
+export {
+    useAnimation,
+    useAsset,
+    useAssetStatus,
+    useAssets,
+    useAudio,
+    useBinary,
+    useEnvAtlas,
+    useFont,
+    useJson,
+    useLoadingProgress,
+    useModel,
+    useSplat,
+    useSprite,
+    useTexture,
+    useTextureAtlas
+} from './assets/hooks.ts';
+export type { AssetRequest } from './assets/hooks.ts';
+
 // Hooks
 export {
     useAdvance,
     useApp,
     useAppEvent,
     useInvalidate,
-    useLoadingProgress,
     usePhysics,
     useStore,
     useStoreApi,
@@ -126,6 +164,21 @@ export {
 export { FrameScheduler, createFrameScheduler } from './runtime/scheduler.ts';
 export { StoreContext, createAppStore } from './runtime/store.ts';
 export type { AppStore, AppStoreState, StoreListener } from './runtime/store.ts';
+export {
+    PlayCanvasPointerEvent,
+    PointerManager,
+    createCompositePicker,
+    createGpuPicker,
+    createMockPickerBackend,
+    createPhysicsRaycastPicker
+} from './runtime/pointer.ts';
+export type { PickHit, PickingBackend, PointerManagerOptions } from './runtime/pointer.ts';
+export { PhysicsTransaction, configurePhysicsSystem, ensureAmmoLoaded, loadAmmo } from './runtime/physics.ts';
+export type { PhysicsConfig, PhysicsOptions } from './runtime/physics.ts';
+export { acquireCanvasApp, computeCanvasConfigKey } from './runtime/canvas-lifecycle.ts';
+export type { CanvasAppConfig, CanvasLease, InputDeviceConfig } from './runtime/canvas-lifecycle.ts';
+export { attachMaxPixelRatio } from './runtime/max-pixel-ratio.ts';
+export type { MaxPixelRatioHandle } from './runtime/max-pixel-ratio.ts';
 export type {
     ComponentSystemConstructor,
     ComposedPreset,

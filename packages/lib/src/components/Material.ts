@@ -1,4 +1,4 @@
-import { Asset, ShaderMaterial as PcShaderMaterial, StandardMaterial as PcStandardMaterial } from 'playcanvas';
+import { Asset, Entity, ShaderMaterial as PcShaderMaterial, StandardMaterial as PcStandardMaterial } from 'playcanvas';
 import type * as pc from 'playcanvas';
 import { createElement, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
@@ -37,6 +37,8 @@ type ShaderMaterialWritableProps = PlayCanvasWritableProps<pc.ShaderMaterial, Ma
 export type StandardMaterialProps = Prettify<
     StandardMaterialWritableProps & {
         attach?: ResourceAttach<unknown, pc.StandardMaterial>;
+        /** MeshInstance material slot selector when mounted inside `<Node>` / `<Model>` (e.g. `'name:Paint'`, `'index:0'`, `'*'`) */
+        slot?: string;
         ref?: Ref<pc.StandardMaterial>;
         children?: ReactNode;
     }
@@ -45,6 +47,8 @@ export type StandardMaterialProps = Prettify<
 export type ShaderMaterialProps = Prettify<
     ShaderMaterialWritableProps & {
         attach?: ResourceAttach<unknown, pc.ShaderMaterial>;
+        /** MeshInstance material slot selector when mounted inside `<Node>` / `<Model>` (e.g. `'name:Paint'`, `'index:0'`, `'*'`) */
+        slot?: string;
         ref?: Ref<pc.ShaderMaterial>;
         children?: ReactNode;
     }
@@ -156,15 +160,154 @@ function disposeMaterial(material: pc.Material): void {
     material.destroy();
 }
 
+const MAX_SLOT_CACHE_SIZE = 256;
+const slotAttachCache = new Map<string, ResourceAttach<unknown, pc.Material>>();
+const authoredMeshMaterials = new WeakMap<pc.MeshInstance, pc.Material | null>();
+const meshOverrideStacks = new WeakMap<pc.MeshInstance, { owner: object; material: pc.Material }[]>();
+
+/**
+ * Returns (and lazily snapshots once) the original authored material on a MeshInstance
+ * before any declarative `<StandardMaterial slot=...>` or `<Node materialOverrides>` touched it.
+ */
+export function getAuthoredMeshMaterial(mi: pc.MeshInstance): pc.Material | null {
+    if (!authoredMeshMaterials.has(mi)) {
+        authoredMeshMaterials.set(mi, mi.material ?? null);
+    }
+    return authoredMeshMaterials.get(mi) ?? null;
+}
+
+/**
+ * Matches a material slot selector (`'*'`, `'index:N'`, `'name:Foo'`, or `'Foo'`)
+ * against a MeshInstance's index and authored baseline material.
+ */
+export function slotMatchesMeshInstance(
+    slot: string,
+    index: number,
+    authoredMaterial: pc.Material | null | undefined
+): boolean {
+    if (slot === '*') {
+        return true;
+    }
+    if (slot.startsWith('index:')) {
+        const raw = slot.slice(6);
+        if (raw.length === 0) {
+            return false;
+        }
+        const targetIndex = Number(raw);
+        return Number.isInteger(targetIndex) && targetIndex >= 0 && index === targetIndex;
+    }
+    const targetName = slot.startsWith('name:') ? slot.slice(5) : slot;
+    return authoredMaterial?.name === targetName;
+}
+
+/**
+ * Pushes (or updates) a material override owned by `owner` on `mi`'s override stack
+ * and applies the top override to `mi.material`.
+ */
+export function pushMeshMaterialOverride(mi: pc.MeshInstance, owner: object, material: pc.Material): void {
+    getAuthoredMeshMaterial(mi);
+    let stack = meshOverrideStacks.get(mi);
+    if (!stack) {
+        stack = [];
+        meshOverrideStacks.set(mi, stack);
+    }
+    const existingIdx = stack.findIndex((entry) => entry.owner === owner);
+    if (existingIdx !== -1) {
+        stack[existingIdx].material = material;
+    } else {
+        stack.push({ owner, material });
+    }
+    mi.material = stack[stack.length - 1].material;
+}
+
+/**
+ * Pops `owner`'s override from `mi`'s override stack and restores either the next active
+ * override or the snapshotted authored baseline — never reinstating a destroyed sibling material.
+ */
+export function popMeshMaterialOverride(mi: pc.MeshInstance, owner: object): boolean {
+    const stack = meshOverrideStacks.get(mi);
+    if (!stack || stack.length === 0) {
+        return false;
+    }
+    const idx = stack.findIndex((entry) => entry.owner === owner);
+    if (idx === -1) {
+        return false;
+    }
+    const [removed] = stack.splice(idx, 1);
+    if (mi.material === removed.material) {
+        const nextMat = stack.length > 0 ? stack[stack.length - 1].material : getAuthoredMeshMaterial(mi);
+        mi.material = nextMat;
+        return true;
+    }
+    return false;
+}
+
+function attachDefaultMaterial(parent: unknown, material: pc.Material): (() => void) | void {
+    // Do not write a stray `.material` property onto a PlayCanvas Entity (e.g. when `slot` is
+    // removed from `<StandardMaterial>` directly inside `<Node>`).
+    if (!parent || typeof parent !== 'object' || parent instanceof Entity) {
+        return undefined;
+    }
+    const target = parent as { material?: pc.Material | null };
+    const prev = target.material;
+    target.material = material;
+    return () => {
+        if (target.material === material) {
+            target.material = prev;
+        }
+    };
+}
+
+function getSlotAttach(slot: string): ResourceAttach<unknown, pc.Material> {
+    let fn = slotAttachCache.get(slot);
+    if (fn) {
+        return fn;
+    }
+    fn = (parent, material) => {
+        const renderComp =
+            parent && typeof parent === 'object' && 'render' in parent
+                ? (parent as { render?: pc.RenderComponent }).render
+                : (parent as pc.RenderComponent | undefined);
+        const meshInstances = renderComp?.meshInstances;
+        if (!Array.isArray(meshInstances) || meshInstances.length === 0) {
+            return undefined;
+        }
+
+        const owner = {};
+        const matched: pc.MeshInstance[] = [];
+
+        for (let i = 0; i < meshInstances.length; i++) {
+            const mi = meshInstances[i];
+            const authored = getAuthoredMeshMaterial(mi);
+            if (slotMatchesMeshInstance(slot, i, authored)) {
+                pushMeshMaterialOverride(mi, owner, material);
+                matched.push(mi);
+            }
+        }
+
+        return () => {
+            for (let i = 0; i < matched.length; i++) {
+                popMeshMaterialOverride(matched[i], owner);
+            }
+        };
+    };
+    if (slotAttachCache.size >= MAX_SLOT_CACHE_SIZE) {
+        slotAttachCache.clear();
+    }
+    slotAttachCache.set(slot, fn);
+    return fn;
+}
+
 /**
  * Declarative PlayCanvas `StandardMaterial` backed by `pc-resource`.
  * Defaults to `attach="material"`, supports nested resource children (e.g.
- * `<Resource attach="diffuseMap" ... />`), unwraps `Asset` texture slots,
- * batches `material.update()` per commit, and disposes safely on unmount or
- * `graphicsDevice` teardown.
+ * `<Resource attach="diffuseMap" ... />`), `slot="name:Paint"` overrides inside
+ * `<Node>`, unwraps `Asset` texture slots, batches `material.update()` per commit,
+ * and disposes safely on unmount or `graphicsDevice` teardown.
  */
-export function StandardMaterial({ attach, ref, children, ...props }: StandardMaterialProps) {
+export function StandardMaterial({ attach, slot, ref, children, ...props }: StandardMaterialProps) {
     const normalized = normalizeStandardMaterialProps(props);
+    const resolvedAttach = attach ?? (slot !== undefined ? getSlotAttach(slot) : attachDefaultMaterial);
     return createElement(
         HOST_RESOURCE as never,
         {
@@ -173,7 +316,7 @@ export function StandardMaterial({ attach, ref, children, ...props }: StandardMa
             __construct: constructStandardMaterial,
             __dispose: disposeMaterial,
             __afterUpdate: updateMaterial,
-            __attach: attach ?? 'material',
+            __attach: resolvedAttach,
             ref
         } as never,
         children
@@ -186,7 +329,8 @@ export function StandardMaterial({ attach, ref, children, ...props }: StandardMa
  * props, batches `material.update()` per commit, and disposes safely on unmount
  * or `graphicsDevice` teardown.
  */
-export function ShaderMaterial({ attach, ref, children, ...props }: ShaderMaterialProps) {
+export function ShaderMaterial({ attach, slot, ref, children, ...props }: ShaderMaterialProps) {
+    const resolvedAttach = attach ?? (slot !== undefined ? getSlotAttach(slot) : attachDefaultMaterial);
     return createElement(
         HOST_RESOURCE as never,
         {
@@ -195,7 +339,7 @@ export function ShaderMaterial({ attach, ref, children, ...props }: ShaderMateri
             __construct: constructShaderMaterial,
             __dispose: disposeMaterial,
             __afterUpdate: updateMaterial,
-            __attach: attach ?? 'material',
+            __attach: resolvedAttach,
             ref
         } as never,
         children

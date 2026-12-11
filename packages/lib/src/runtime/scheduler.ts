@@ -132,11 +132,6 @@ export class FrameScheduler implements SchedulerLike {
         this._mode = mode;
 
         if (prevMode === 'demand') {
-            if (this._visibilityListenerAttached && typeof document !== 'undefined') {
-                document.removeEventListener('visibilitychange', this._onVisibilityChange);
-                this._visibilityListenerAttached = false;
-            }
-
             this._detachDemandListeners();
         }
 

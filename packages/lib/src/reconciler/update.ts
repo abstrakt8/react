@@ -1,6 +1,6 @@
 import type { Script } from 'playcanvas';
 
-import { applyPropUpdate } from '../props/apply.ts';
+import { applyInitialProps, applyPropUpdate } from '../props/apply.ts';
 import { propValuesEqual } from '../props/equality.ts';
 
 import { HOST_COMPONENT, HOST_ENTITY, HOST_RESOURCE, HOST_SCRIPT, HOST_SINGLETON, HOST_SUBITEM } from './host-types.ts';
@@ -19,12 +19,18 @@ import {
 } from './node.ts';
 import { unmountSubtree } from './unmount.ts';
 
+const SKIP_REMOVE_KEYS = new Set<string>(['remove']);
+
 function applyMaskedPropUpdate(
     node: HostNode,
     prevProps: Record<string, unknown>,
     nextProps: Record<string, unknown>
 ): boolean {
-    if (node.hiddenByActivity && prevProps.enabled !== nextProps.enabled) {
+    const maskEnabled = node.hiddenByActivity && prevProps.enabled !== nextProps.enabled;
+    const maskRemove =
+        node.kind === HOST_COMPONENT && (prevProps.remove !== undefined || nextProps.remove !== undefined);
+
+    if (maskEnabled) {
         const isAdopted = (node.kind === HOST_ENTITY && !node.owned) || (node.kind === HOST_COMPONENT && node.adopted);
         if (nextProps.enabled === undefined) {
             if (!isAdopted) {
@@ -34,8 +40,19 @@ function applyMaskedPropUpdate(
             const defaultVal = isAdopted ? node.userEnabled : true;
             ensureDefaultEnabled(node, defaultVal);
         }
-        const maskedPrev = { ...prevProps, enabled: undefined };
-        const maskedNext = { ...nextProps, enabled: undefined };
+    }
+
+    if (maskEnabled || maskRemove) {
+        const maskedPrev = { ...prevProps };
+        const maskedNext = { ...nextProps };
+        if (maskEnabled) {
+            maskedPrev.enabled = undefined;
+            maskedNext.enabled = undefined;
+        }
+        if (maskRemove) {
+            maskedPrev.remove = undefined;
+            maskedNext.remove = undefined;
+        }
         return applyPropUpdate(node, maskedPrev, maskedNext);
     }
     return applyPropUpdate(node, prevProps, nextProps);
@@ -52,7 +69,7 @@ function collectPhysicsDiff(
     const prevKeys = Object.keys(prevProps);
     for (let i = 0; i < prevKeys.length; i++) {
         const key = prevKeys[i];
-        if (key === 'children' || key === 'key' || key === 'ref' || key.startsWith('__')) {
+        if (key === 'children' || key === 'key' || key === 'ref' || key === 'remove' || key.startsWith('__')) {
             continue;
         }
         if (skipEnabled && key === 'enabled') {
@@ -66,7 +83,7 @@ function collectPhysicsDiff(
     const nextKeys = Object.keys(nextProps);
     for (let i = 0; i < nextKeys.length; i++) {
         const key = nextKeys[i];
-        if (key === 'children' || key === 'key' || key === 'ref' || key.startsWith('__')) {
+        if (key === 'children' || key === 'key' || key === 'ref' || key === 'remove' || key.startsWith('__')) {
             continue;
         }
         if (skipEnabled && key === 'enabled') {
@@ -231,6 +248,29 @@ export function updateNode(
         case HOST_COMPONENT: {
             if (node.orphaned) {
                 return;
+            }
+            if (node.adopted && node.target) {
+                const wasRemoved = prevProps.remove === true;
+                const isRemoved = nextProps.remove === true;
+                if (wasRemoved !== isRemoved) {
+                    if (isRemoved) {
+                        node.removedAdopted = true;
+                        node.userEnabled = false;
+                        (node.target as { enabled?: boolean }).enabled = false;
+                    } else {
+                        node.removedAdopted = false;
+                        node.userEnabled = resolveUserEnabled(node, nextProps);
+                        applyInitialProps(node, node.target as object, nextProps, SKIP_REMOVE_KEYS);
+                        (node.target as { enabled?: boolean }).enabled = node.hiddenByActivity
+                            ? false
+                            : node.userEnabled;
+                    }
+                    container.mutatedInCommit = true;
+                    return;
+                }
+                if (isRemoved) {
+                    return;
+                }
             }
             if (PHYSICS_SYSTEMS.has(node.system) && container.physics) {
                 const { changedKeys, removedKeys } = collectPhysicsDiff(prevProps, nextProps, node.hiddenByActivity);

@@ -6,10 +6,12 @@ describe('SSR & zero import-time side effects', () => {
         expect(typeof (globalThis as Record<string, unknown>).window).toBe('undefined');
         expect(typeof (globalThis as Record<string, unknown>).document).toBe('undefined');
 
-        // Pre-load playcanvas first (its own platform.js checks `typeof window`),
-        // then verify importing `@playcanvas/react/core` touches zero DOM globals
-        // and runs zero PlayCanvas constructors.
+        // Pre-load third-party deps whose own module init does an SSR-safe
+        // `typeof window !== 'undefined'` check (`playcanvas` platform.js and
+        // `its-fine`'s isomorphic layout effect), then verify `@playcanvas/react/core`
+        // itself touches zero DOM globals and runs zero PlayCanvas constructors.
         const pc = await import('playcanvas');
+        await import('its-fine');
         expect(pc.AppBase.getApplication()).toBeUndefined();
 
         const touchedDomGlobals: string[] = [];

@@ -45,8 +45,10 @@ export function unmountSubtree(node: HostNode, container: RenderContainer): void
 
                 if (node.owned) {
                     if (!isEntityDestroyed(entity, container)) {
-                        container.destroyedEntities.add(entity);
-                        entity.destroy();
+                        if (!container.physics?.deferEntityDestroy?.(entity, container)) {
+                            container.destroyedEntities.add(entity);
+                            entity.destroy();
+                        }
                     }
                 } else if (!isEntityDestroyed(entity, container)) {
                     restoreAllDefaults(node);

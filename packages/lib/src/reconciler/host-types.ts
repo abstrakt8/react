@@ -72,6 +72,7 @@ export interface PhysicsQueueLike {
     enqueueAdd: (node: ComponentNode) => void;
     enqueueUpdate: (node: ComponentNode, changedKeys: string[], removedKeys: string[]) => void;
     enqueueRemove: (node: ComponentNode) => void;
+    deferEntityDestroy?: (entity: Entity, container: RenderContainer) => boolean;
     flush: () => void;
 }
 

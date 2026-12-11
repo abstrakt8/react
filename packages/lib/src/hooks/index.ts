@@ -8,7 +8,6 @@ const selectApp = (s: AppStoreState): AppBase => s.app;
 const selectInvalidate = (s: AppStoreState): ((frames?: number) => void) => s.invalidate;
 const selectAdvance = (s: AppStoreState): ((dt: number, shouldRender?: boolean) => void) => s.advance;
 const selectPhysicsReady = (s: AppStoreState): boolean => s.physicsReady;
-const selectLoadingProgress = (s: AppStoreState): number => s.loadingProgress;
 
 /**
  * Returns the active PlayCanvas `AppBase` instance for the enclosing root.
@@ -36,13 +35,6 @@ export function useAdvance(): (dt: number, shouldRender?: boolean) => void {
  */
 export function usePhysics(): boolean {
     return useStore(selectPhysicsReady);
-}
-
-/**
- * Subscribes to aggregate asset loading progress (`0..1`) from the root store.
- */
-export function useLoadingProgress(): number {
-    return useStore(selectLoadingProgress);
 }
 
 export { useAppEvent, useStore, useStoreApi, useUpdate };
