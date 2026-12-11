@@ -8,16 +8,10 @@ import {
 } from 'react-reconciler/constants.js';
 
 import type { HostNode, HostType, RenderContainer } from './host-types.ts';
-import {
-    createHostNode,
-    hideNode,
-    mountSubtree,
-    moveChildToEnd,
-    reorderChild,
-    unhideNode,
-    unmountSubtree,
-    updateNode
-} from './mount.ts';
+import { mountSubtree } from './mount.ts';
+import { createHostNode } from './node.ts';
+import { unmountSubtree } from './unmount.ts';
+import { hideNode, moveChildToEnd, reorderChild, unhideNode, updateNode } from './update.ts';
 
 const PKG_VERSION = '1.0.0-alpha.0';
 

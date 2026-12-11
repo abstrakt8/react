@@ -171,7 +171,7 @@ function writePropValue(
     }
 
     if (propDesc?.coercion !== undefined) {
-        writeCoercedProp(target, key, value, propDesc.coercion, propDesc.strategy ?? 'copyOnSet', node);
+        writeCoercedProp(target, key, value, propDesc.coercion);
         return;
     }
 
@@ -213,7 +213,7 @@ function restorePropValue(
     }
 
     if (propDesc?.coercion !== undefined) {
-        writeCoercedProp(target, key, defaultValue, propDesc.coercion, propDesc.strategy ?? 'copyOnSet', node);
+        writeCoercedProp(target, key, defaultValue, propDesc.coercion);
         return;
     }
 

@@ -224,7 +224,6 @@ function createSyntheticResourceNode(descriptorKey: string, target: pc.Material)
         mounted: true,
         container: null,
         defaults: null,
-        mathPool: null,
         hiddenByActivity: false,
         userEnabled: true,
         construct: null,

@@ -55,7 +55,6 @@ function createAdoptedRootNode(entity: Entity): EntityNode {
         mounted: true,
         container: null,
         defaults: null,
-        mathPool: null,
         hiddenByActivity: false,
         userEnabled: true,
         owned: false,

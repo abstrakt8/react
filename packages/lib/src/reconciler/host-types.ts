@@ -92,7 +92,6 @@ export interface HostNodeBase {
     mounted: boolean;
     container: RenderContainer | null;
     defaults: Map<string, unknown> | null;
-    mathPool: Map<string, unknown> | null;
     hiddenByActivity: boolean;
     userEnabled: boolean;
 }

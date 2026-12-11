@@ -54,6 +54,9 @@ export class FrameScheduler implements SchedulerLike {
             this._visibilityListenerAttached = true;
         }
 
+        // WORKAROUND(playcanvas): AppBase.autoRender=false still spins rAF + app.update(dt) every frame,
+        // and AppBase.tick is an own-property arrow function that unconditionally calls requestAnimationFrame().
+        // Wrap both app.tick and app.requestAnimationFrame so demand/manual modes stay at 0% CPU/GPU when idle.
         this._nativeTick = app.tick;
         this._hadOwnRequestAnimationFrame = Object.prototype.hasOwnProperty.call(app, 'requestAnimationFrame');
         this._nativeRequestAnimationFrame = app.requestAnimationFrame;

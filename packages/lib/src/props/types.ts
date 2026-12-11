@@ -2,8 +2,6 @@ import type { ComponentSystem } from 'playcanvas';
 
 import type { HostNode } from '../reconciler/host-types.ts';
 
-export type MathWriteStrategy = 'directMethod' | 'copyOnSet' | 'refInPlace' | 'refPingPong';
-
 export type PropCoercion =
     'color' | 'vec2' | 'vec3' | 'vec4' | 'quat' | 'mat4' | 'scale' | 'assetId' | 'tags' | 'custom';
 
@@ -11,7 +9,6 @@ export interface PropDescriptor {
     /** Lower priority runs first. Default is 50; `enabled` is 100. */
     priority?: number;
     coercion?: PropCoercion;
-    strategy?: MathWriteStrategy;
     /** Custom equality comparator (e.g. shallow plain-object equality for `ShaderMaterial.shaderDesc`) */
     equals?: (a: unknown, b: unknown) => boolean;
     /** Custom setter (for direct methods, tags diff, special ordering, etc.) */

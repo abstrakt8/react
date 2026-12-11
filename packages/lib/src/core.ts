@@ -35,7 +35,6 @@ export type {
 // Scene Graph & ECS Components
 export { Entity } from './components/Entity.ts';
 export {
-    Anim,
     AudioListener,
     Button,
     Camera,
@@ -51,18 +50,14 @@ export {
     RigidBody,
     Screen,
     Scrollbar,
-    ScrollView,
-    Sound,
-    Sprite
+    ScrollView
 } from './components/components.ts';
-export type {
-    AnimClipProps,
-    AnimLayerMask,
-    AnimLayerProps,
-    AnimTrackInput,
-    SoundSlotProps,
-    SpriteClipProps
-} from './components/components.ts';
+export { Sound } from './components/Sound.ts';
+export type { SoundSlotProps } from './components/Sound.ts';
+export { Sprite } from './components/Sprite.ts';
+export type { SpriteClipProps } from './components/Sprite.ts';
+export { Anim } from './components/Anim.ts';
+export type { AnimClipProps, AnimLayerMask, AnimLayerProps, AnimTrackInput } from './components/Anim.ts';
 
 // Scripts
 export { Script } from './components/Script.ts';
