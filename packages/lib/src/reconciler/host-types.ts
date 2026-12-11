@@ -160,6 +160,8 @@ export interface ResourceNode extends HostNodeBase {
 
 export type HostNode = EntityNode | ComponentNode | ScriptNode | SubItemNode | SingletonNode | ResourceNode;
 
+export type ActivatableNode = EntityNode | ComponentNode | ScriptNode;
+
 export interface RenderContainer {
     readonly app: AppBase;
     readonly rootEntity: Entity;
@@ -170,7 +172,7 @@ export interface RenderContainer {
     readonly pointer: PointerRegistryLike | null;
     readonly deviceTracker: DeviceTrackerLike;
     readonly singletons: Map<SingletonSlot, SingletonNode>;
-    readonly pendingActivations: EntityNode[];
+    readonly pendingActivations: ActivatableNode[];
     readonly dirtyResources: Set<ResourceNode>;
     readonly destroyedEntities: WeakSet<GraphNode>;
     readonly store?: AppStore;

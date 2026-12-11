@@ -1,4 +1,4 @@
-import type { AppBase, AppOptions, ComponentSystem, ResourceHandler, SoundManager } from 'playcanvas';
+import type { AppBase, AppOptions, ComponentSystem, ElementInput, ResourceHandler, SoundManager } from 'playcanvas';
 
 export type FrameloopMode = 'always' | 'demand' | 'manual';
 
@@ -40,9 +40,13 @@ export type ResourceHandlerConstructor = new (app: AppBase) => ResourceHandler;
 export interface Preset {
     readonly name?: string;
     readonly componentSystems?: readonly ComponentSystemConstructor[];
+    /** Optional canonical sort ranks for systems in this preset (avoids central map pulling all 23 systems). */
+    readonly systemRanks?: readonly (readonly [ComponentSystemConstructor, number])[];
     readonly resourceHandlers?: readonly ResourceHandlerConstructor[];
     readonly needsSoundManager?: boolean;
+    readonly soundManagerFactory?: () => SoundManager;
     readonly needsElementInput?: boolean;
+    readonly elementInputFactory?: (canvas: Element) => ElementInput;
     readonly configure?: (options: AppOptions, app: AppBase) => void;
 }
 
@@ -52,5 +56,6 @@ export interface ComposedPreset {
     readonly needsSoundManager: boolean;
     readonly needsElementInput: boolean;
     readonly soundManagerFactory?: () => SoundManager;
+    readonly elementInputFactory?: (canvas: Element) => ElementInput;
     readonly configureCallbacks: ((options: AppOptions, app: AppBase) => void)[];
 }
